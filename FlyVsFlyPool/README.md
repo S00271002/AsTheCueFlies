@@ -24,9 +24,9 @@ strongly.
 ## Setup (Windows, PowerShell, in this folder)
 
 ```powershell
-C:\Python313\python.exe -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cu128
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cu128
 ```
 
 The last line installs PyTorch with CUDA for an NVIDIA graphics card. Without
@@ -38,11 +38,21 @@ slower. If PyTorch is upgraded and loading fails, delete those two files.
 ## Run
 
 ```powershell
-.venv\Scripts\python.exe main.py               # play one game and watch it
-.venv\Scripts\python.exe main.py --speed 3     # three times faster
-.venv\Scripts\python.exe main.py --no-watch    # no window, just text
-.venv\Scripts\python.exe main.py --seed 7      # a different rack and brain noise
+.\.venv\Scripts\python.exe main.py               # play one game and watch it
+.\.venv\Scripts\python.exe main.py --speed 3     # three times faster
+.\.venv\Scripts\python.exe main.py --no-watch    # no window, just text
+.\.venv\Scripts\python.exe main.py --seed 7      # a different rack and brain noise
 ```
+
+## Run the tests
+
+From `FlyVsFlyPool`, create the virtual environment and install `requirements.txt` using the first two setup commands above. Then run:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest -v
+```
+
+The shot-selection tests run without PyTorch, CUDA, or a viewer window.
 
 ## How a fly chooses a shot
 
