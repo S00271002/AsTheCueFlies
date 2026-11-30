@@ -1,2 +1,3 @@
+*.pkl
 FlyVsFlyPool/data/weight_coo.pkl
 FlyVsFlyPool/data/weight_csr.pkl
