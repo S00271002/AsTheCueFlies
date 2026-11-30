@@ -43,7 +43,6 @@ from pathlib import Path
 import numpy as np
 
 import scenario as sc
-from brain import FlyBrain
 from decision import BallValueReadout, normalise
 
 HERE = Path(__file__).resolve().parent     # the folder this file is in
@@ -79,13 +78,8 @@ def parse_args():
     return args
 
 
-def play_one(shot_number, brain, readout, base_seed, mode):
-    """Play, judge and learn from one shot.
-
-    Returns a dict with the log row and everything a viewer needs to draw it.
-    """
-    started = time.perf_counter()  # to log how long the shot took
-
+def prepare_trial(shot_number, brain, base_seed):
+    """Generate the layout and neural inputs from the same reproducible seed."""
     # Every shot gets its own random generator, built from the base seed and
     # the shot number. So shot N always has the same layout for a given
     # seed, whatever the fly chose on earlier shots.
@@ -102,6 +96,13 @@ def play_one(shot_number, brain, readout, base_seed, mode):
     counts = brain.look(rates, LOOK_MS, seed=int(rng.integers(2**31)))
     # Scale each ball's response to length 1 (see decision.normalise).
     x_hats = [normalise(c) for c in counts]
+    return positions, x_hats, rng
+
+
+def play_one(shot_number, brain, readout, base_seed, mode):
+    """Play, judge and learn from one shot, returning the log and replay data."""
+    started = time.perf_counter()
+    positions, x_hats, rng = prepare_trial(shot_number, brain, base_seed)
 
     # 3. Choose: probabilities for [ball 1, ball 2], then a random draw.
     p = readout.probabilities(x_hats)
@@ -128,6 +129,8 @@ def play_one(shot_number, brain, readout, base_seed, mode):
 
 
 def main():
+    from brain import FlyBrain
+
     args = parse_args()
     mode = "3d" if args.three_d else "2d" if args.watch else "train"
 
