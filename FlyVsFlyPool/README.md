@@ -18,8 +18,8 @@ strongly.
 | `brain.py` | Loads the brain and lets a fly look at its options and choose |
 | `table.py` | Table geometry: aiming, pockets, which shots are possible |
 | `viewer.py` | The 2D matplotlib window |
-| `fly_model.py` | The neuron model, from the Eon Systems fly-brain repo (GPL v2, see `LICENSE-fly-brain.txt`) |
-| `data/` | `2025_Completeness_783.csv` and `2025_Connectivity_783.parquet` (the connectome) |
+| [Shared fly model](../AsTheCueFliesSimple/fly_model.py) | The neuron model, from the Eon Systems fly-brain repo (GPL v2, see the [license](../AsTheCueFliesSimple/LICENSE-fly-brain.txt)) |
+| [Shared connectome data](../AsTheCueFliesSimple/data) | `2025_Completeness_783.csv` and `2025_Connectivity_783.parquet` (the connectome) |
 
 ## Setup (Windows, PowerShell, in this folder)
 
@@ -32,7 +32,7 @@ py -3.13 -m venv .venv
 The last line installs PyTorch with CUDA for an NVIDIA graphics card. Without
 one, the brain runs on the CPU, which is much slower.
 
-The first run builds `data/weight_coo.pkl` and `data/weight_csr.pkl`, so it is
+The first run builds `weight_coo.pkl` and `weight_csr.pkl` in the shared data folder, so it is
 slower. If PyTorch is upgraded and loading fails, delete those two files.
 
 ## Run

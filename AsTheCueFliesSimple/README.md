@@ -60,36 +60,65 @@ so compare it with a fly that never learns, on the same layouts:
 .venv\Scripts\python.exe run.py --shots 1000 --seed 1 --out runs_control --learning-rate 0
 ```
 
-## Fly vs fly: a game of 8-ball (`match.py`)
-
-Two instances of the FlyWire brain play a normal game of 8-ball against each
-other, using pooltool's 8-ball rules (called shots, fouls, ball in hand, the 8
-last), shown top-down in matplotlib. **No sugar, no training:** nothing is
-rewarded and nothing learns, and `runs/fly.npz` is not used.
+## Compare sugar and bitter feedback
 
 ```powershell
-.venv\Scripts\python.exe match.py                # one game, watched in 2D
-.venv\Scripts\python.exe match.py --speed 3      # faster playback
-.venv\Scripts\python.exe match.py --games 3      # three games, alternating the break
-.venv\Scripts\python.exe match.py --no-watch     # no window, commentary only
-.venv\Scripts\python.exe match.py --seed 7       # a different rack and brain noise
+.venv\Scripts\python.exe compare_feedback.py --out runs_feedback
 ```
 
-How a fly decides: every legal shot (one per ball it may hit, with that
-ball's best pocket) is described by the same three numbers as in `run.py`
-and played into its 18 water-taste neurons as 20–200 Hz. The fly looks at all
-of its options at once for 100 ms and takes the one its brain responded to
-most: MN9 (the proboscis motor neuron) first, then the total number of spikes
-in every neuron downstream of the inputs. The two flies share the connectome
-but each has its own neuron states and its own input noise.
+The default experiment trains both methods from fresh weights for 100 shots
+with each of five matched seeds. Both methods reward clean pots. Sugar-only
+scores every other outcome zero. Sugar plus bitter scores every other
+outcome −0.3. Pass `--bitter-rule standard` to reproduce the simulator's
+selective penalties, which leave close misses neutral.
+The methods share each training layout, neural response, and choice draw.
 
-The rules, aiming, speed and the break are not the fly's decisions. With
-ball in hand, the cue ball is placed behind each ball for a straight pot and
-the fly picks among those. `viewer_match.py` draws the table; each game is
-logged to `runs/match_<date-time>.csv`. A game that reaches 250 shots
-(`--max-shots`) goes to whoever has potted more balls.
+Every 20 training shots, both policies are evaluated with frozen weights on
+the same 100 held-out layouts. The expected clean-pot rate weights the
+simulated outcome of each available shot by its selection probability.
+The new output directory holds per-shot training and evaluation CSVs,
+final readout weights, and the experiment settings.
 
-| File | What it does |
-|---|---|
-| `match.py` | The two flies, the shot options, the game loop and the log |
-| `viewer_match.py` | The 2D match view: table, scoreboard, the active fly's brain response per option |
+## Validate learning on controlled layouts
+
+```powershell
+.venv\Scripts\python.exe controlled_feedback.py --out runs_controlled
+```
+
+The clean-pot drill uses a relative pocket-distance cue and accepts only
+layouts where the nearer shot pots and the other misses. The scratch drill
+compares an ordinary near miss with deliberately aiming the cue ball at an
+unobstructed pocket. Both shots in the scratch drill score zero in the
+sugar-only method. With bitter feedback, a scratch scores −0.3 and the safe
+miss stays neutral.
+
+The drills are positive controls with explicit geometry cues. Pooltool
+verifies both actions on each layout. Every batch counterbalances which
+option has the preferred cue. Five choice seeds share the verified layouts
+and neural inputs, and frozen checkpoints are scored every ten shots on a
+separate layout bank. The CSVs retain the layouts, plans, action outcomes
+and policy probabilities. Use `--interval 1` to record frozen evaluation
+after every training shot, including the untrained baseline.
+
+## Automated tests
+
+Double-click `run-tests.bat` at the repository root or run
+`./run-tests.bat` in PowerShell. It runs both suites. For a different Python
+environment, pass its executable path as the first argument.
+
+To run either suite directly, use the project's Python environment and run
+one of these commands from the repository root:
+
+```powershell
+python -B -m unittest discover -s AsTheCueFliesSimple -v
+python -B -m unittest discover -s FlyVsFlyPool -v
+```
+
+The training tests check the reward rules, readout updates, checkpoint
+loading, frozen evaluation, and a real pooltool pot-and-miss fixture. The
+game tests check shot selection, ball-in-hand placement, and seeded breaks.
+Both suites run without PyTorch, a GPU, or a viewer window.
+
+## Fly vs fly: a game of 8-ball
+
+The 8-ball demo and setup instructions are in [FlyVsFlyPool](../FlyVsFlyPool/README.md).

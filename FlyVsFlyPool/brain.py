@@ -7,18 +7,26 @@ turn, we show its brain all the shots it could take and it goes with
 whichever one gets its brain the most fired up.
 """
 
+import sys
 from pathlib import Path
 
 import numpy as np
 import pyarrow  # noqa: F401  (has to come before torch or they fight over a library)
 import torch
 
-from fly_model import DT, MODEL_PARAMS, TorchModel, get_hash_tables, get_weights
+# Direct execution of main.py starts with only this folder on the import path.
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from AsTheCueFliesSimple.fly_model import (  # noqa: E402
+    DT, MODEL_PARAMS, TorchModel, get_hash_tables, get_weights,
+)
 
 # ----------------------------------------------------------------------------
 # Settings - the knobs you might want to fiddle with
 # ----------------------------------------------------------------------------
-DATA = Path(__file__).resolve().parent / "data"           # the data/ folder sitting next to this file
+DATA = REPO_ROOT / "AsTheCueFliesSimple" / "data"
 NEURON_FILE = DATA / "2025_Completeness_783.csv"          # every neuron in the brain
 CONNECTION_FILE = DATA / "2025_Connectivity_783.parquet"  # every connection between them
 
