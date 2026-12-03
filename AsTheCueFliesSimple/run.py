@@ -49,9 +49,11 @@ HERE = Path(__file__).resolve().parent     # the folder this file is in
 LOOK_MS = 100.0                            # how long the fly looks at the balls (ms of brain time)
 
 # The columns written to shots.csv, in order.
-LOG_COLUMNS = ["shot", "mode", "chosen_ball", "p_ball_1", "p_ball_2", "pocket",
-               "speed_mps", "reward", "reason", "success_rate_last_50", "seconds"]
-
+BASE_COLUMNS = [
+    "shot", "mode", "chosen_ball", "p_ball_1", "p_ball_2", "pocket",
+    "speed_mps", "reward", "reason", "success_rate_last_50", "seconds",
+]
+LOG_COLUMNS = BASE_COLUMNS + ["reward_ball_1", "reward_ball_2"]
 
 def parse_args():
     """Read the command-line options (python run.py --help lists them)."""
@@ -99,7 +101,7 @@ def prepare_trial(shot_number, brain, base_seed):
     return positions, x_hats, rng
 
 
-def play_one(shot_number, brain, readout, base_seed, mode):
+def play_one(shot_number, brain, readout, base_seed, mode, log_both_choices=False):
     """Play, judge and learn from one shot, returning the log and replay data."""
     started = time.perf_counter()
     positions, x_hats, rng = prepare_trial(shot_number, brain, base_seed)
@@ -116,17 +118,34 @@ def play_one(shot_number, brain, readout, base_seed, mode):
     outcome = sc.score_shot(system, plan)
     reward, reason = sc.reward_for(outcome, plan)
 
-    # 6. Learn: update the readout's weights from the reward.
+    choice_rewards = {}
+    if log_both_choices:
+        other_ball = sc.BALLS[1 - choice]
+        other_plan = sc.plan_shot(positions, other_ball)
+        other_system = sc.simulate(positions, other_plan)
+        other_outcome = sc.score_shot(other_system, other_plan)
+        other_reward, _ = sc.reward_for(other_outcome, other_plan)
+
+        choice_rewards[f"reward_ball_{plan['target']}"] = reward
+        choice_rewards[f"reward_ball_{other_ball}"] = other_reward
+
+    # Only the reward from the chosen shot goes into the learning update.
     readout.learn(x_hats, p, choice, reward)
 
-    # One row for shots.csv (success_rate_last_50 is filled in by main()).
-    row = {"shot": shot_number, "mode": mode,
-           "chosen_ball": plan["target"], "p_ball_1": round(float(p[0]), 4),
-           "p_ball_2": round(float(p[1]), 4), "pocket": plan["pocket"],
-           "speed_mps": round(plan["V0"], 3), "reward": reward, "reason": reason,
-           "seconds": round(time.perf_counter() - started, 2)}
+    row = {
+        "shot": shot_number,
+        "mode": mode,
+        "chosen_ball": plan["target"],
+        "p_ball_1": round(float(p[0]), 4),
+        "p_ball_2": round(float(p[1]), 4),
+        "pocket": plan["pocket"],
+        "speed_mps": round(plan["V0"], 3),
+        "reward": reward,
+        "reason": reason,
+        "seconds": round(time.perf_counter() - started, 2),
+    }
+    row.update(choice_rewards)
     return {"row": row, "system": system, "plan": plan, "positions": positions}
-
 
 def main():
     from brain import FlyBrain
@@ -153,10 +172,19 @@ def main():
                                            learning_rate=args.learning_rate)
     print(f"Fly has learned from {readout.shots_learned} shots so far.")
 
-    # Open the log for appending; write the header only for a new file.
-    new_log = not log_file_path.exists()
-    log_file = open(log_file_path, "a", newline="")
-    log = csv.DictWriter(log_file, fieldnames=LOG_COLUMNS)
+    # Match the header when resuming an existing run.
+    columns = LOG_COLUMNS
+    new_log = not log_file_path.exists() or log_file_path.stat().st_size == 0
+
+    if not new_log:
+        with log_file_path.open(newline="", encoding="utf-8-sig") as file:
+            columns = next(csv.reader(file), [])
+        if columns not in (BASE_COLUMNS, LOG_COLUMNS):
+            raise SystemExit("Unrecognised shots.csv header. Use --out with a new folder.")
+
+    log_both_choices = columns == LOG_COLUMNS
+    log_file = log_file_path.open("a", newline="", encoding="utf-8")
+    log = csv.DictWriter(log_file, fieldnames=columns)
     if new_log:
         log.writeheader()
 
@@ -178,7 +206,7 @@ def main():
                 break
 
             shot_number = readout.shots_learned + 1   # carries on from earlier runs
-            shot = play_one(shot_number, brain, readout, args.seed, mode)
+            shot = play_one(shot_number, brain, readout, args.seed, mode, log_both_choices)
             row = shot["row"]
 
             # Rolling success rate over the last 50 shots.
